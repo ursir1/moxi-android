@@ -1,9 +1,8 @@
 package com.moxi.app
 
+import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
-import android.view.SurfaceHolder
-import android.view.SurfaceView
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -41,11 +40,15 @@ class NativePlayerActivity : ComponentActivity() {
             return
         }
 
-        val root = FrameLayout(this).apply {
-            setBackgroundColor(android.graphics.Color.BLACK)
+        val nativePlayer = try {
+            PlayerFactory.create(this, PlayerEngine.MPV)
+        } catch (e: Throwable) {
+            Timber.w(e, "MPV init failed, falling back to EXO")
+            PlayerFactory.create(this, PlayerEngine.EXO)
         }
+        player = nativePlayer
 
-        val surfaceView = SurfaceView(this).apply {
+        val playerView = nativePlayer.createView(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
@@ -67,35 +70,17 @@ class NativePlayerActivity : ComponentActivity() {
             setOnClickListener { finish() }
         }
 
-        root.addView(surfaceView)
-        root.addView(backButton)
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(android.graphics.Color.BLACK)
+            addView(playerView)
+            addView(backButton)
+        }
         setContentView(root)
 
-        val nativePlayer = try {
-            PlayerFactory.create(this, PlayerEngine.MPV)
-        } catch (e: Throwable) {
-            Timber.w(e, "MPV init failed, falling back to EXO")
-            PlayerFactory.create(this, PlayerEngine.EXO)
-        }
-        player = nativePlayer
+        nativePlayer.load(Uri.parse(streamUrl))
+        nativePlayer.play()
 
-        surfaceView.holder.addCallback(object : SurfaceHolder.Callback {
-            override fun surfaceCreated(holder: SurfaceHolder) {
-                nativePlayer.setSurface(holder.surface)
-                nativePlayer.load(streamUrl)
-                nativePlayer.play()
-            }
-
-            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-                nativePlayer.setSurface(holder.surface)
-            }
-
-            override fun surfaceDestroyed(holder: SurfaceHolder) {
-                nativePlayer.setSurface(null)
-            }
-        })
-
-        surfaceView.setOnClickListener {
+        playerView.setOnClickListener {
             isPaused = !isPaused
             if (isPaused) {
                 nativePlayer.pause()
