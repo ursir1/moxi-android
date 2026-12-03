@@ -8,7 +8,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageButton
-import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.ComponentActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -17,7 +17,7 @@ import com.moxi.app.player.PlayerEngine
 import com.moxi.app.player.PlayerFactory
 import timber.log.Timber
 
-class NativePlayerActivity : AppCompatActivity() {
+class NativePlayerActivity : ComponentActivity() {
     companion object {
         const val EXTRA_STREAM_URL = "extra_stream_url"
     }
