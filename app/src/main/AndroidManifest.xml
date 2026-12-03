@@ -124,5 +124,10 @@
                 <data android:host="*" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".NativePlayerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:theme="@style/Theme.MoxiApp" />
     </application>
 </manifest>

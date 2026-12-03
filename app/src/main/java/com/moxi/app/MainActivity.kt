@@ -42,39 +42,31 @@ class MainActivity : ComponentActivity() {
     inner class AndroidBridge {
         @android.webkit.JavascriptInterface
         fun playInExternalPlayer(streamUrl: String) {
-            runOnUiThread {
-                try {
-                    val cleanUrl = streamUrl.trim().removePrefix("vlc://")
-                    val videoIntent = Intent(Intent.ACTION_VIEW).apply {
-                        setDataAndType(Uri.parse(cleanUrl), "video/*")
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    startActivity(Intent.createChooser(videoIntent, "Play video with..."))
-                } catch (e: Exception) {
-                    Timber.e(e, "Failed to launch external player for: $streamUrl")
-                }
-            }
+            launchNativePlayer(streamUrl)
         }
 
         /**
          * Called by injected JS when the HTML5 video element emits an error
          * (e.g. codec not supported, streaming server unreachable).
-         * We immediately offer an external player so the user can still watch.
+         * We launch Moxi's built-in native player (MPV/ExoPlayer) right inside the APK.
          */
         @android.webkit.JavascriptInterface
         fun onVideoPlaybackFailed(streamUrl: String, errorCode: Int) {
             Timber.w("Video playback failed in WebView – code=$errorCode url=$streamUrl")
-            if (streamUrl.isBlank()) return
+            launchNativePlayer(streamUrl)
+        }
+
+        private fun launchNativePlayer(streamUrl: String) {
+            val cleanUrl = streamUrl.trim().removePrefix("vlc://")
+            if (cleanUrl.isBlank()) return
             runOnUiThread {
                 try {
-                    val cleanUrl = streamUrl.trim()
-                    val videoIntent = Intent(Intent.ACTION_VIEW).apply {
-                        setDataAndType(Uri.parse(cleanUrl), "video/*")
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    val intent = Intent(this@MainActivity, NativePlayerActivity::class.java).apply {
+                        putExtra(NativePlayerActivity.EXTRA_STREAM_URL, cleanUrl)
                     }
-                    startActivity(Intent.createChooser(videoIntent, "Stream not supported — open with…"))
+                    startActivity(intent)
                 } catch (e: Exception) {
-                    Timber.e(e, "External player fallback failed for: $streamUrl")
+                    Timber.e(e, "Failed to launch NativePlayerActivity for: $cleanUrl")
                 }
             }
         }
