@@ -233,20 +233,31 @@ class MainActivity : ComponentActivity() {
                             }
                         }, true);
 
-                        // Auto-detect <video> elements and fall back to external player on error
+                        // Auto-detect <video> elements and fall back to built-in NativePlayerActivity on error
+                        var lastLaunchedUrl = '';
+                        var lastLaunchedAt = 0;
+                        function triggerNativeFallback(url, code) {
+                            if (!url || url.length < 5 || url.startsWith('blob:')) return;
+                            var now = Date.now();
+                            if (url === lastLaunchedUrl && (now - lastLaunchedAt) < 3000) return;
+                            lastLaunchedUrl = url;
+                            lastLaunchedAt = now;
+                            if (window.AndroidBridge && window.AndroidBridge.onVideoPlaybackFailed) {
+                                window.AndroidBridge.onVideoPlaybackFailed(url, code || 0);
+                            }
+                        }
+
                         function attachVideoErrorHandler(video) {
                             if (video.__moxiErrorHandled) return;
                             video.__moxiErrorHandled = true;
                             video.addEventListener('error', function() {
-                                var src = video.src || video.currentSrc || '';
+                                var src = video.currentSrc || video.src || '';
                                 var code = (video.error && video.error.code) ? video.error.code : 0;
-                                if (src && src.length > 4 && window.AndroidBridge && window.AndroidBridge.onVideoPlaybackFailed) {
-                                    window.AndroidBridge.onVideoPlaybackFailed(src, code);
-                                }
-                            });
+                                triggerNativeFallback(src, code);
+                            }, true);
                         }
 
-                        // Watch DOM for video elements added dynamically
+                        // Watch DOM for video elements and "Video is not supported" error overlays
                         var videoObserver = new MutationObserver(function(mutations) {
                             mutations.forEach(function(mutation) {
                                 mutation.addedNodes.forEach(function(node) {
@@ -256,6 +267,19 @@ class MainActivity : ComponentActivity() {
                                     } else {
                                         var vids = node.querySelectorAll ? node.querySelectorAll('video') : [];
                                         for (var i = 0; i < vids.length; i++) attachVideoErrorHandler(vids[i]);
+                                    }
+                                    var text = (node.innerText || node.textContent || '').toLowerCase();
+                                    if (text.includes('video is not supported') || text.includes('not supported')) {
+                                        var v = document.querySelector('video');
+                                        var vSrc = v ? (v.currentSrc || v.src || '') : '';
+                                        if (vSrc && !vSrc.startsWith('blob:')) {
+                                            triggerNativeFallback(vSrc, 4);
+                                        } else {
+                                            var vlcLink = document.querySelector('a[href^="vlc://"], a[href*="/playlist"], a[href*=":11470/"]');
+                                            if (vlcLink) {
+                                                triggerNativeFallback(vlcLink.getAttribute('href') || '', 4);
+                                            }
+                                        }
                                     }
                                 });
                             });
